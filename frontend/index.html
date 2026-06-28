@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AutonoMind AI</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0e11;--surface:#16181d;--surface2:#1e2028;--surface3:#252831;
+  --border:#2a2d37;--border2:#363a47;
+  --text:#e8eaf0;--text2:#9299aa;--text3:#5c6273;
+  --accent:#6c63ff;--accent2:#8b85ff;--accent-bg:rgba(108,99,255,0.12);
+  --green:#22c55e;--green-bg:rgba(34,197,94,0.1);
+  --amber:#f59e0b;--amber-bg:rgba(245,158,11,0.1);
+  --red:#ef4444;--red-bg:rgba(239,68,68,0.1);
+  --blue:#3b82f6;--blue-bg:rgba(59,130,246,0.1);
+  --radius:8px;--radius2:12px;
+  --mono:'JetBrains Mono','Fira Code',monospace;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column}
+a{color:var(--accent2);text-decoration:none}
+
+/* ── Layout ── */
+.layout{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:260px;min-width:260px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── Sidebar ── */
+.sidebar-header{padding:20px 16px 12px;border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;letter-spacing:-0.3px}
+.logo-icon{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.sidebar-nav{flex:1;overflow-y:auto;padding:8px}
+.nav-section{margin-bottom:20px}
+.nav-label{font-size:10px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--text3);padding:8px 8px 4px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius);cursor:pointer;font-size:13px;color:var(--text2);transition:all .15s;border:none;background:none;width:100%;text-align:left}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--accent-bg);color:var(--accent2)}
+.nav-item svg{width:16px;height:16px;flex-shrink:0;opacity:0.7}
+.nav-item.active svg{opacity:1}
+.sidebar-footer{padding:12px 16px;border-top:1px solid var(--border)}
+.agent-status-list{display:flex;flex-direction:column;gap:6px}
+.agent-pill{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);padding:4px 0}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:background .3s}
+.status-dot.idle{background:var(--text3)}
+.status-dot.thinking{background:var(--amber);animation:pulse 1s infinite}
+.status-dot.executing{background:var(--blue);animation:pulse 0.7s infinite}
+.status-dot.done{background:var(--green)}
+.status-dot.error{background:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── Top bar ── */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:56px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0}
+.topbar-title{font-size:15px;font-weight:600;color:var(--text)}
+.topbar-actions{display:flex;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--radius);font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);transition:all .15s}
+.btn:hover{background:var(--surface3);color:var(--text);border-color:var(--border2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent2);border-color:var(--accent2)}
+.btn.danger{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+.btn svg{width:14px;height:14px}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600}
+.badge.green{background:var(--green-bg);color:var(--green)}
+.badge.amber{background:var(--amber-bg);color:var(--amber)}
+.badge.red{background:var(--red-bg);color:var(--red)}
+.badge.blue{background:var(--blue-bg);color:var(--blue)}
+.badge.purple{background:var(--accent-bg);color:var(--accent2)}
+
+/* ── Views ── */
+.view{display:none;flex:1;overflow:hidden;flex-direction:column}
+.view.active{display:flex}
+
+/* ── Task view ── */
+.task-input-area{padding:20px 24px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0}
+.input-row{display:flex;gap:10px;align-items:flex-end}
+.task-textarea{flex:1;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius2);padding:12px 16px;font-size:14px;color:var(--text);resize:none;min-height:80px;max-height:200px;font-family:inherit;line-height:1.5;transition:border-color .15s;outline:none}
+.task-textarea:focus{border-color:var(--accent)}
+.task-textarea::placeholder{color:var(--text3)}
+.agent-selector{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.agent-toggle{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;border:1px solid var(--border2);font-size:12px;cursor:pointer;background:var(--surface2);color:var(--text2);transition:all .15s;user-select:none}
+.agent-toggle.selected{background:var(--accent-bg);border-color:var(--accent);color:var(--accent2)}
+.agent-toggle input{display:none}
+
+/* ── Execution panel ── */
+.exec-panel{flex:1;display:flex;overflow:hidden}
+.exec-steps{width:280px;min-width:280px;border-right:1px solid var(--border);overflow-y:auto;padding:16px}
+.exec-steps-title{font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text3);margin-bottom:12px}
+.step-card{padding:10px 12px;border-radius:var(--radius);border:1px solid var(--border);margin-bottom:8px;transition:all .2s}
+.step-card.running{border-color:var(--accent);background:var(--accent-bg)}
+.step-card.done{border-color:var(--green);background:var(--green-bg)}
+.step-card.failed{border-color:var(--red);background:var(--red-bg)}
+.step-card.skipped{opacity:.5}
+.step-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.step-agent{font-size:12px;font-weight:600;color:var(--text)}
+.step-task{font-size:11px;color:var(--text2);line-height:1.4}
+.step-duration{font-size:10px;color:var(--text3);margin-top:4px}
+
+/* ── Output stream ── */
+.output-area{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.output-tabs{display:flex;border-bottom:1px solid var(--border);padding:0 20px;flex-shrink:0}
+.tab{padding:10px 14px;font-size:13px;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;transition:all .15s}
+.tab.active{color:var(--accent2);border-bottom-color:var(--accent)}
+.tab-content{flex:1;overflow-y:auto;padding:20px}
+.tab-pane{display:none}
+.tab-pane.active{display:block}
+.stream-block{margin-bottom:16px}
+.stream-agent-label{font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--accent2);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.stream-text{font-size:14px;line-height:1.7;color:var(--text);white-space:pre-wrap;word-break:break-word}
+.phase-indicator{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--surface2);border-radius:var(--radius);margin-bottom:12px;font-size:13px;color:var(--text2);border:1px solid var(--border)}
+.phase-indicator .spinner{width:14px;height:14px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.final-output{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius2);padding:20px;font-size:14px;line-height:1.7;white-space:pre-wrap;color:var(--text)}
+.final-output h1,.final-output h2,.final-output h3{color:var(--text);margin:16px 0 8px}
+.final-output code{background:var(--surface3);padding:2px 6px;border-radius:4px;font-family:var(--mono);font-size:12px}
+.final-output pre{background:var(--surface3);padding:14px;border-radius:var(--radius);overflow-x:auto;margin:10px 0}
+.final-output pre code{background:none;padding:0}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:200px;color:var(--text3);gap:8px;text-align:center}
+.empty-state svg{opacity:.3}
+
+/* ── Sessions view ── */
+.sessions-grid{padding:20px 24px;overflow-y:auto;flex:1}
+.sessions-grid h2{font-size:18px;font-weight:600;margin-bottom:16px}
+.session-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius2);padding:14px 16px;margin-bottom:10px;cursor:pointer;transition:all .15s}
+.session-card:hover{border-color:var(--border2);background:var(--surface2)}
+.session-task{font-size:14px;color:var(--text);margin-bottom:4px;font-weight:500}
+.session-meta{font-size:12px;color:var(--text3)}
+.session-detail{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius2);padding:16px;margin-top:12px;font-size:13px;white-space:pre-wrap;line-height:1.6}
+
+/* ── Config view ── */
+.config-panel{padding:24px;overflow-y:auto;max-width:700px}
+.config-panel h2{font-size:18px;font-weight:600;margin-bottom:20px}
+.config-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius2);padding:20px;margin-bottom:16px}
+.config-section h3{font-size:14px;font-weight:600;margin-bottom:14px;color:var(--text)}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:12px;font-weight:500;color:var(--text2);margin-bottom:6px}
+.form-control{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);padding:8px 12px;font-size:13px;color:var(--text);outline:none;transition:border-color .15s;font-family:inherit}
+.form-control:focus{border-color:var(--accent)}
+select.form-control option{background:var(--surface2)}
+
+/* ── Memory view ── */
+.memory-panel{padding:20px 24px;overflow-y:auto;flex:1}
+.memory-panel h2{font-size:18px;font-weight:600;margin-bottom:16px}
+.mem-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius2);padding:14px;text-align:center}
+.stat-number{font-size:28px;font-weight:700;color:var(--accent2)}
+.stat-label{font-size:12px;color:var(--text3);margin-top:2px}
+.upload-area{border:2px dashed var(--border2);border-radius:var(--radius2);padding:30px;text-align:center;color:var(--text2);margin-bottom:16px;transition:all .15s;cursor:pointer}
+.upload-area:hover{border-color:var(--accent);color:var(--accent2)}
+.search-box{display:flex;gap:8px;margin-bottom:16px}
+.search-box input{flex:1}
+.results-list{display:flex;flex-direction:column;gap:8px}
+.result-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px;font-size:13px}
+.result-score{font-size:11px;color:var(--green);font-weight:600}
+.result-text{color:var(--text2);margin-top:4px;line-height:1.5;white-space:pre-wrap}
+
+/* ── Toast ── */
+.toast-container{position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:10px 16px;border-radius:var(--radius);font-size:13px;font-weight:500;animation:slideIn .2s ease;max-width:320px}
+.toast.success{background:#166534;color:#86efac;border:1px solid #15803d}
+.toast.error{background:#7f1d1d;color:#fca5a5;border:1px solid #991b1b}
+.toast.info{background:#1e3a5f;color:#93c5fd;border:1px solid #1d4ed8}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:none;opacity:1}}
+
+/* ── Connection badge ── */
+.conn-badge{display:flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:99px;font-weight:500}
+.conn-badge .dot{width:7px;height:7px;border-radius:50%}
+.conn-badge.connected{background:var(--green-bg);color:var(--green)}
+.conn-badge.connected .dot{background:var(--green)}
+.conn-badge.disconnected{background:var(--red-bg);color:var(--red)}
+.conn-badge.disconnected .dot{background:var(--red)}
+.conn-badge.connecting{background:var(--amber-bg);color:var(--amber)}
+.conn-badge.connecting .dot{background:var(--amber);animation:pulse 1s infinite}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text3)}
+
+/* ── Misc ── */
+.divider{border:none;border-top:1px solid var(--border);margin:12px 0}
+.text-muted{color:var(--text3)}
+.text-sm{font-size:12px}
+.flex{display:flex}
+.items-center{align-items:center}
+.gap-2{gap:8px}
+.mt-2{margin-top:8px}
+.mr-auto{margin-right:auto}
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">🧠</div>
+        <div>
+          <div>AutonoMind</div>
+          <div style="font-size:10px;font-weight:400;color:var(--text3);letter-spacing:.5px">MULTI-AGENT AI</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Workspace</div>
+        <button class="nav-item active" onclick="switchView('task')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+          Run Task
+        </button>
+        <button class="nav-item" onclick="switchView('sessions')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Session History
+        </button>
+        <button class="nav-item" onclick="switchView('memory')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          Knowledge Base
+        </button>
+        <button class="nav-item" onclick="switchView('config')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+          Configuration
+        </button>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text3);margin-bottom:8px">Agent Status</div>
+      <div class="agent-status-list" id="agentStatusList">
+        <div class="agent-pill"><span class="status-dot idle" id="dot-planner"></span><span>Planner</span></div>
+        <div class="agent-pill"><span class="status-dot idle" id="dot-researcher"></span><span>Researcher</span></div>
+        <div class="agent-pill"><span class="status-dot idle" id="dot-coder"></span><span>Coder</span></div>
+        <div class="agent-pill"><span class="status-dot idle" id="dot-analyst"></span><span>Analyst</span></div>
+        <div class="agent-pill"><span class="status-dot idle" id="dot-writer"></span><span>Writer</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <div class="main">
+    <!-- Topbar -->
+    <div class="topbar">
+      <div class="topbar-title" id="viewTitle">Run Task</div>
+      <div class="topbar-actions">
+        <div class="conn-badge connecting" id="connBadge">
+          <div class="dot"></div>
+          <span id="connText">Connecting…</span>
+        </div>
+        <button class="btn danger" id="stopBtn" style="display:none" onclick="stopTask()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+          Stop
+        </button>
+        <button class="btn" onclick="resetAgents()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 .49-5"/></svg>
+          Reset Agents
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Task View ── -->
+    <div class="view active" id="view-task">
+      <div class="task-input-area">
+        <div class="input-row">
+          <textarea class="task-textarea" id="taskInput" placeholder="Describe what you want AutonoMind to do…&#10;&#10;Example: Research the latest advances in quantum computing, write a Python script to simulate a basic qubit, and produce a technical summary report." rows="3"></textarea>
+          <button class="btn primary" id="runBtn" onclick="runTask()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Run
+          </button>
+        </div>
+        <div class="agent-selector" id="agentSelector">
+          <span style="font-size:12px;color:var(--text3);padding:5px 0">Agents:</span>
+          <label class="agent-toggle selected"><input type="checkbox" value="researcher" checked> Researcher</label>
+          <label class="agent-toggle selected"><input type="checkbox" value="coder" checked> Coder</label>
+          <label class="agent-toggle selected"><input type="checkbox" value="analyst" checked> Analyst</label>
+          <label class="agent-toggle"><input type="checkbox" value="writer"> Writer</label>
+        </div>
+      </div>
+
+      <!-- Execution panel -->
+      <div class="exec-panel">
+        <div class="exec-steps">
+          <div class="exec-steps-title">Execution Plan</div>
+          <div id="stepsContainer">
+            <div class="empty-state" style="height:120px">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="32" height="32"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/></svg>
+              <span style="font-size:12px">Steps appear here</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="output-area">
+          <div class="output-tabs">
+            <div class="tab active" onclick="switchTab('stream')">Live Stream</div>
+            <div class="tab" onclick="switchTab('final')">Final Answer</div>
+            <div class="tab" onclick="switchTab('raw')">Raw Events</div>
+          </div>
+          <div class="tab-content">
+            <div class="tab-pane active" id="tab-stream">
+              <div id="phaseIndicator" style="display:none" class="phase-indicator">
+                <div class="spinner"></div>
+                <span id="phaseText">Processing…</span>
+              </div>
+              <div id="streamContent">
+                <div class="empty-state">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="40" height="40"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  <div>Submit a task to begin</div>
+                  <div style="font-size:12px;margin-top:4px">Agent tokens stream here in real time</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-pane" id="tab-final">
+              <div id="finalContent">
+                <div class="empty-state">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="40" height="40"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  <div>Final synthesized answer appears here</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-pane" id="tab-raw">
+              <div id="rawContent" style="font-family:var(--mono);font-size:11px;color:var(--text3);line-height:1.6"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Sessions View ── -->
+    <div class="view" id="view-sessions">
+      <div class="sessions-grid">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <h2>Session History</h2>
+          <button class="btn" onclick="loadSessions()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 .49-5"/></svg>
+            Refresh
+          </button>
+        </div>
+        <div id="sessionsList">
+          <div class="empty-state">Loading sessions…</div>
+        </div>
+        <div id="sessionDetail" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- ── Memory View ── -->
+    <div class="view" id="view-memory">
+      <div class="memory-panel">
+        <h2>Knowledge Base</h2>
+        <div class="mem-stats">
+          <div class="stat-card">
+            <div class="stat-number" id="statSessions">—</div>
+            <div class="stat-label">Sessions</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number" id="statDocs">—</div>
+            <div class="stat-label">Documents</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number" id="statChroma">—</div>
+            <div class="stat-label">Vector Store</div>
+          </div>
+        </div>
+
+        <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="28" height="28" style="margin-bottom:8px;opacity:.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div style="font-weight:500">Upload to Knowledge Base</div>
+          <div style="font-size:12px;margin-top:4px;color:var(--text3)">.txt .md .py .csv .json files</div>
+          <input type="file" id="fileInput" style="display:none" accept=".txt,.md,.py,.csv,.json,.rst,.yaml,.yml" onchange="uploadFile(event)">
+        </div>
+
+        <hr class="divider"/>
+        <div style="font-size:14px;font-weight:600;margin-bottom:10px">Semantic Search</div>
+        <div class="search-box">
+          <input class="form-control" id="searchInput" placeholder="Search knowledge base…" style="flex:1" onkeydown="if(event.key==='Enter')searchMemory()">
+          <button class="btn primary" onclick="searchMemory()">Search</button>
+        </div>
+        <div class="results-list" id="searchResults"></div>
+      </div>
+    </div>
+
+    <!-- ── Config View ── -->
+    <div class="view" id="view-config">
+      <div class="config-panel">
+        <h2>Configuration</h2>
+
+        <div class="config-section">
+          <h3>LLM Provider</h3>
+          <div class="form-group">
+            <label>Provider</label>
+            <select class="form-control" id="cfgProvider" onchange="updateModelOptions()">
+              <option value="anthropic">Anthropic (Claude)</option>
+              <option value="openai">OpenAI (GPT)</option>
+              <option value="ollama">Ollama (Local)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Model</label>
+            <select class="form-control" id="cfgModel"></select>
+          </div>
+          <div class="form-group">
+            <label>API Key <span style="color:var(--text3)">(stored in memory only)</span></label>
+            <input class="form-control" type="password" id="cfgApiKey" placeholder="sk-ant-…">
+          </div>
+          <div class="form-group">
+            <label>Temperature <span id="tempVal" style="color:var(--accent2)">0.7</span></label>
+            <input type="range" min="0" max="1" step="0.05" value="0.7" oninput="document.getElementById('tempVal').textContent=this.value" id="cfgTemp" style="width:100%">
+          </div>
+          <button class="btn primary" onclick="saveConfig()">Apply Configuration</button>
+        </div>
+
+        <div class="config-section">
+          <h3>API Reference</h3>
+          <div style="font-size:13px;color:var(--text2);line-height:1.8">
+            <div><strong>WebSocket:</strong> <code style="background:var(--surface3);padding:2px 6px;border-radius:4px;font-family:var(--mono);font-size:11px">ws://localhost:8000/ws/{session_id}</code></div>
+            <div style="margin-top:8px"><strong>REST API:</strong> <code style="background:var(--surface3);padding:2px 6px;border-radius:4px;font-family:var(--mono);font-size:11px">http://localhost:8000/api/</code></div>
+            <div style="margin-top:8px"><strong>Swagger UI:</strong> <a href="/api/docs" target="_blank">/api/docs</a></div>
+            <div style="margin-top:8px"><strong>ReDoc:</strong> <a href="/api/redoc" target="_blank">/api/redoc</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const STATE = {
+  ws: null,
+  sessionId: crypto.randomUUID(),
+  running: false,
+  agentBuffers: {},  // agent name -> current streaming block el
+  steps: {},         // step_id -> step card el
+};
+
+const MODELS = {
+  anthropic: ['claude-opus-4-5','claude-sonnet-4-5','claude-3-5-sonnet-20241022','claude-3-haiku-20240307'],
+  openai: ['gpt-4o','gpt-4o-mini','gpt-4-turbo','gpt-3.5-turbo'],
+  ollama: ['llama3.1','mistral','codellama','gemma2','phi3','deepseek-coder'],
+};
+
+// ── WebSocket ──────────────────────────────────────────────────────────────
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const url = `${proto}://${location.host}/ws/${STATE.sessionId}`;
+  STATE.ws = new WebSocket(url);
+
+  STATE.ws.onopen = () => {
+    setConnStatus('connected', 'Connected');
+    ping();
+  };
+  STATE.ws.onclose = () => {
+    setConnStatus('disconnected', 'Disconnected');
+    setTimeout(connectWS, 3000);
+  };
+  STATE.ws.onerror = () => setConnStatus('disconnected', 'Error');
+  STATE.ws.onmessage = e => handleEvent(JSON.parse(e.data));
+}
+
+function ping() {
+  if (STATE.ws?.readyState === 1) {
+    STATE.ws.send(JSON.stringify({type:'ping'}));
+    setTimeout(ping, 30000);
+  }
+}
+
+function send(data) {
+  if (STATE.ws?.readyState === 1) STATE.ws.send(JSON.stringify(data));
+}
+
+function setConnStatus(cls, text) {
+  const el = document.getElementById('connBadge');
+  el.className = `conn-badge ${cls}`;
+  document.getElementById('connText').textContent = text;
+}
+
+// ── Event handler ──────────────────────────────────────────────────────────
+function handleEvent(ev) {
+  logRaw(ev);
+
+  switch(ev.type) {
+    case 'workflow_start':
+      onWorkflowStart(ev); break;
+    case 'phase':
+      showPhase(ev.message); break;
+    case 'plan_ready':
+      renderSteps(ev.steps); break;
+    case 'agent_start':
+      onAgentStart(ev); break;
+    case 'agent_token':
+      onAgentToken(ev); break;
+    case 'agent_done':
+      onAgentDone(ev); break;
+    case 'step_start':
+      onStepStart(ev); break;
+    case 'step_done':
+      onStepDone(ev); break;
+    case 'workflow_done':
+      onWorkflowDone(ev); break;
+    case 'workflow_error':
+      onWorkflowError(ev); break;
+    case 'workflow_stopped':
+      onWorkflowStopped(); break;
+  }
+}
+
+// ── Task lifecycle ─────────────────────────────────────────────────────────
+function runTask() {
+  const task = document.getElementById('taskInput').value.trim();
+  if (!task) { toast('Enter a task first', 'error'); return; }
+  if (!STATE.ws || STATE.ws.readyState !== 1) { toast('Not connected — retrying…', 'error'); return; }
+
+  const agents = [...document.querySelectorAll('#agentSelector input:checked')].map(i => i.value);
+  STATE.sessionId = crypto.randomUUID();
+
+  // Reset UI
+  document.getElementById('stepsContainer').innerHTML = '';
+  document.getElementById('streamContent').innerHTML = '';
+  document.getElementById('finalContent').innerHTML = '';
+  document.getElementById('rawContent').innerHTML = '';
+  STATE.agentBuffers = {};
+  STATE.steps = {};
+  hidePhase();
+  switchTab('stream');
+
+  send({ type: 'run_task', task, agents, session_id: STATE.sessionId });
+}
+
+function stopTask() {
+  send({ type: 'stop_task' });
+}
+
+function onWorkflowStart(ev) {
+  STATE.running = true;
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('stopBtn').style.display = '';
+  showPhase('Planning task…');
+}
+
+function onWorkflowDone(ev) {
+  STATE.running = false;
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('stopBtn').style.display = 'none';
+  hidePhase();
+  resetDots();
+
+  if (ev.output) {
+    document.getElementById('finalContent').innerHTML =
+      `<div class="final-output">${renderMarkdown(ev.output)}</div>
+       <div style="margin-top:12px;font-size:12px;color:var(--text3)">
+         ✓ ${ev.steps_completed}/${ev.total_steps} steps · ${ev.duration}s · Session: ${ev.session_id?.slice(0,8)}
+       </div>`;
+    switchTab('final');
+  }
+  toast(`Done — ${ev.steps_completed} steps in ${ev.duration}s`, 'success');
+}
+
+function onWorkflowError(ev) {
+  STATE.running = false;
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('stopBtn').style.display = 'none';
+  hidePhase();
+  resetDots();
+  toast(`Error: ${ev.error}`, 'error');
+  appendStream('<div style="color:var(--red);margin-top:8px">⚠ ' + escHtml(ev.error) + '</div>');
+}
+
+function onWorkflowStopped() {
+  STATE.running = false;
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('stopBtn').style.display = 'none';
+  hidePhase();
+  resetDots();
+  toast('Task stopped', 'info');
+}
+
+// ── Streaming ──────────────────────────────────────────────────────────────
+function onAgentStart(ev) {
+  setDot(ev.agent, 'thinking');
+  showPhase(`${ev.agent} is thinking…`);
+  const block = document.createElement('div');
+  block.className = 'stream-block';
+  const label = agentColor(ev.agent);
+  block.innerHTML = `<div class="stream-agent-label">${label} ${escHtml(ev.agent.toUpperCase())} <span style="color:var(--text3);font-size:10px">· ${escHtml((ev.role||'').slice(0,40))}</span></div>
+                     <div class="stream-text" id="stream-${ev.agent}"></div>`;
+  document.getElementById('streamContent').appendChild(block);
+  STATE.agentBuffers[ev.agent] = document.getElementById(`stream-${ev.agent}`);
+  scrollToBottom('tab-stream');
+}
+
+function onAgentToken(ev) {
+  const el = STATE.agentBuffers[ev.agent];
+  if (el) {
+    el.textContent += ev.token;
+    scrollToBottom('tab-stream');
+  }
+}
+
+function onAgentDone(ev) {
+  setDot(ev.agent, ev.error ? 'error' : 'done');
+}
+
+// ── Steps ──────────────────────────────────────────────────────────────────
+function renderSteps(steps) {
+  const container = document.getElementById('stepsContainer');
+  container.innerHTML = '';
+  steps.forEach(s => {
+    const card = document.createElement('div');
+    card.className = 'step-card';
+    card.id = `step-card-${s.id}`;
+    card.innerHTML = `
+      <div class="step-header">
+        <span class="step-agent">${escHtml(s.agent)}</span>
+        <span class="badge blue" id="step-badge-${s.id}">pending</span>
+      </div>
+      <div class="step-task">${escHtml(s.task)}</div>
+      <div class="step-duration" id="step-dur-${s.id}"></div>`;
+    container.appendChild(card);
+    STATE.steps[s.id] = card;
+  });
+}
+
+function onStepStart(ev) {
+  const card = STATE.steps[ev.step_id];
+  if (card) {
+    card.className = 'step-card running';
+    document.getElementById(`step-badge-${ev.step_id}`).textContent = 'running';
+    document.getElementById(`step-badge-${ev.step_id}`).className = 'badge amber';
+  }
+  setDot(ev.agent, 'executing');
+}
+
+function onStepDone(ev) {
+  const card = STATE.steps[ev.step_id];
+  if (card) {
+    card.className = `step-card ${ev.status}`;
+    const badge = document.getElementById(`step-badge-${ev.step_id}`);
+    badge.textContent = ev.status;
+    badge.className = ev.status === 'done' ? 'badge green' : ev.status === 'failed' ? 'badge red' : 'badge';
+    const dur = document.getElementById(`step-dur-${ev.step_id}`);
+    if (dur && ev.duration) dur.textContent = `${ev.duration}s`;
+  }
+}
+
+// ── Phase indicator ────────────────────────────────────────────────────────
+function showPhase(msg) {
+  document.getElementById('phaseIndicator').style.display = 'flex';
+  document.getElementById('phaseText').textContent = msg;
+}
+function hidePhase() {
+  document.getElementById('phaseIndicator').style.display = 'none';
+}
+
+// ── Agent dots ─────────────────────────────────────────────────────────────
+function setDot(agentName, status) {
+  const dot = document.getElementById(`dot-${agentName.toLowerCase()}`);
+  if (dot) dot.className = `status-dot ${status}`;
+}
+function resetDots() {
+  ['planner','researcher','coder','analyst','writer'].forEach(a => setDot(a, 'idle'));
+}
+
+// ── View switching ─────────────────────────────────────────────────────────
+const VIEW_TITLES = {task:'Run Task',sessions:'Session History',memory:'Knowledge Base',config:'Configuration'};
+function switchView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(`view-${name}`).classList.add('active');
+  document.querySelectorAll('.nav-item')[['task','sessions','memory','config'].indexOf(name)]?.classList.add('active');
+  document.getElementById('viewTitle').textContent = VIEW_TITLES[name] || name;
+
+  if (name === 'sessions') loadSessions();
+  if (name === 'memory') loadMemoryStats();
+  if (name === 'config') updateModelOptions();
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const names = ['stream','final','raw'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById(`tab-${name}`)?.classList.add('active');
+}
+
+// ── Sessions ───────────────────────────────────────────────────────────────
+async function loadSessions() {
+  const el = document.getElementById('sessionsList');
+  el.innerHTML = '<div class="empty-state">Loading…</div>';
+  try {
+    const res = await fetch('/api/sessions?limit=30');
+    const data = await res.json();
+    if (!data.sessions?.length) {
+      el.innerHTML = '<div class="empty-state"><div>No sessions yet</div><div class="text-sm mt-2">Run a task to create your first session</div></div>';
+      return;
+    }
+    el.innerHTML = data.sessions.map(s => `
+      <div class="session-card" onclick="loadSession('${s.id}')">
+        <div class="session-task">${escHtml(s.task)}</div>
+        <div class="session-meta">${s.created_at_iso || ''} · ${s.id.slice(0,8)}</div>
+      </div>`).join('');
+  } catch(e) {
+    el.innerHTML = `<div class="empty-state text-muted">Failed to load: ${e.message}</div>`;
+  }
+}
+
+async function loadSession(id) {
+  const el = document.getElementById('sessionDetail');
+  el.style.display = 'block';
+  el.innerHTML = 'Loading…';
+  try {
+    const res = await fetch(`/api/sessions/${id}`);
+    const s = await res.json();
+    el.innerHTML = `
+      <div class="config-section" style="margin-top:16px">
+        <h3>${escHtml(s.task)}</h3>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:12px">${s.created_at_iso || ''}</div>
+        <div class="session-detail">${renderMarkdown(s.output || '')}</div>
+      </div>`;
+  } catch(e) {
+    el.innerHTML = `<div style="color:var(--red)">Error: ${e.message}</div>`;
+  }
+}
+
+// ── Memory ─────────────────────────────────────────────────────────────────
+async function loadMemoryStats() {
+  try {
+    const res = await fetch('/api/memory/stats');
+    const d = await res.json();
+    document.getElementById('statSessions').textContent = d.total_sessions ?? '—';
+    document.getElementById('statDocs').textContent = d.vector_docs ?? '—';
+    document.getElementById('statChroma').textContent = d.chroma_enabled ? 'On' : 'Off';
+  } catch(e) {}
+}
+
+async function uploadFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  toast(`Uploading ${file.name}…`, 'info');
+  try {
+    const res = await fetch('/api/memory/upload', { method: 'POST', body: fd });
+    const d = await res.json();
+    toast(`Indexed ${file.name} (${d.chars} chars)`, 'success');
+    loadMemoryStats();
+  } catch(e) {
+    toast(`Upload failed: ${e.message}`, 'error');
+  }
+  event.target.value = '';
+}
+
+async function searchMemory() {
+  const q = document.getElementById('searchInput').value.trim();
+  if (!q) return;
+  const el = document.getElementById('searchResults');
+  el.innerHTML = '<div style="color:var(--text3);font-size:13px">Searching…</div>';
+  try {
+    const res = await fetch('/api/memory/search', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({query: q, top_k: 5}),
+    });
+    const d = await res.json();
+    if (!d.results?.length) {
+      el.innerHTML = '<div style="color:var(--text3);font-size:13px">No results found</div>';
+      return;
+    }
+    el.innerHTML = d.results.map(r => `
+      <div class="result-card">
+        <div class="result-score">Relevance: ${((r.relevance_score||0)*100).toFixed(0)}%</div>
+        <div class="result-text">${escHtml((r.document||'').slice(0,300))}…</div>
+      </div>`).join('');
+  } catch(e) {
+    el.innerHTML = `<div style="color:var(--red)">Error: ${e.message}</div>`;
+  }
+}
+
+// ── Config ─────────────────────────────────────────────────────────────────
+function updateModelOptions() {
+  const provider = document.getElementById('cfgProvider').value;
+  const sel = document.getElementById('cfgModel');
+  sel.innerHTML = (MODELS[provider] || []).map(m => `<option value="${m}">${m}</option>`).join('');
+}
+
+async function saveConfig() {
+  const body = {
+    provider: document.getElementById('cfgProvider').value,
+    model: document.getElementById('cfgModel').value,
+    api_key: document.getElementById('cfgApiKey').value || undefined,
+    temperature: parseFloat(document.getElementById('cfgTemp').value),
+  };
+  try {
+    const res = await fetch('/api/config', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d = await res.json();
+    toast(d.message || 'Config saved', 'success');
+  } catch(e) {
+    toast(`Failed: ${e.message}`, 'error');
+  }
+}
+
+async function resetAgents() {
+  try {
+    await fetch('/api/agents/reset', {method:'POST'});
+    resetDots();
+    toast('All agents reset', 'success');
+  } catch(e) {
+    toast(`Failed: ${e.message}`, 'error');
+  }
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function appendStream(html) {
+  document.getElementById('streamContent').insertAdjacentHTML('beforeend', html);
+  scrollToBottom('tab-stream');
+}
+
+function scrollToBottom(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollTop = el.scrollHeight;
+}
+
+function logRaw(ev) {
+  const el = document.getElementById('rawContent');
+  const line = document.createElement('div');
+  line.textContent = JSON.stringify(ev);
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+function toast(msg, type='info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function agentColor(name) {
+  const colors = {planner:'🟣',researcher:'🔵',coder:'🟠',analyst:'🟢',writer:'🔴'};
+  return colors[name.toLowerCase()] || '⚪';
+}
+
+function renderMarkdown(text) {
+  // Minimal markdown renderer
+  return escHtml(text)
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/```[\w]*\n([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/\n\n/g, '<br><br>');
+}
+
+// ── Agent toggles ──────────────────────────────────────────────────────────
+document.querySelectorAll('.agent-toggle').forEach(label => {
+  label.addEventListener('click', () => {
+    const cb = label.querySelector('input');
+    setTimeout(() => label.classList.toggle('selected', cb.checked), 0);
+  });
+});
+
+// ── Keyboard shortcut ──────────────────────────────────────────────────────
+document.getElementById('taskInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) runTask();
+});
+
+// ── Init ───────────────────────────────────────────────────────────────────
+updateModelOptions();
+connectWS();
+</script>
+</body>
+</html>
